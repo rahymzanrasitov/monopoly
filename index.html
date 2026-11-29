@@ -1,0 +1,233 @@
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Генератор / Рулетка</title>
+<style>
+:root{--bg:#0f1020;--card:#1b1d36;--card2:#262a4d;--acc:#7c5cff;--acc2:#ff5c8a;--tx:#f2f3ff;--mut:#8b8fb5}
+*{box-sizing:border-box;margin:0;padding:0;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+html,body{height:100%;background:#000;color:var(--tx)}
+body{display:flex;justify-content:center}
+.app{width:100%;max-width:440px;height:100%;background:radial-gradient(circle at 50% 0,#22254a,var(--bg) 60%);display:flex;flex-direction:column;padding-top:env(safe-area-inset-top)}
+main{flex:1;position:relative}
+.screen{position:absolute;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;gap:22px;padding:20px}
+.screen.on{display:flex;animation:in .25s}
+@keyframes in{from{opacity:0;transform:translateY(8px)}}
+nav{display:flex;justify-content:space-around;background:var(--card);margin:10px;margin-bottom:calc(10px + env(safe-area-inset-bottom));border-radius:26px;padding:6px}
+nav button{flex:1;height:50px;border:0;border-radius:20px;background:none;color:var(--mut);font-size:20px;font-weight:700;cursor:pointer;transition:.2s}
+nav button.on{background:var(--acc);color:#fff;box-shadow:0 4px 14px #7c5cff66}
+.btn{min-width:170px;height:56px;border:0;border-radius:18px;background:linear-gradient(135deg,var(--acc),var(--acc2));color:#fff;font-size:19px;font-weight:700;cursor:pointer;transition:.15s;box-shadow:0 6px 20px #7c5cff55}
+.btn:active{transform:scale(.96)}
+.btn:disabled{opacity:.45;cursor:not-allowed;box-shadow:none}
+.screen.full{padding:12px;gap:12px}
+.dice-row{--s:min(calc(min(100vw,440px) - 24px),calc((100dvh - 150px)/2));display:flex;flex-direction:column;gap:14px;align-items:center;justify-content:center;width:100%;height:100%}
+.dice{width:var(--s);height:var(--s);flex:none;background:#f4f4ff;border-radius:12%;display:grid;grid-template:repeat(3,1fr)/repeat(3,1fr);padding:9%;box-shadow:0 8px 24px #0006;cursor:pointer}
+.dice i{height:55%;aspect-ratio:1;border-radius:50%;place-self:center;background:#14152b;opacity:0}
+.dice i.on{opacity:1}
+.shake{animation:sh .35s infinite}
+@keyframes sh{25%{transform:rotate(8deg)}75%{transform:rotate(-8deg)}}
+.screen.top{justify-content:flex-start;overflow:auto;gap:12px;padding:12px}
+#rl{background:radial-gradient(circle at 50% 25%,#2b2208,#0b0a05 70%);justify-content:safe center}
+.wheel-box{position:relative;width:min(86vw,320px);aspect-ratio:1;flex:none;cursor:pointer}
+#wheel{width:100%;height:100%;border-radius:50%;border:4px solid #e0243c;box-shadow:0 0 30px #e0243c88,0 0 60px #ffb30033;transition:transform 4.5s cubic-bezier(.12,.6,.1,1)}
+.orbit{position:absolute;inset:0;pointer-events:none;transition:transform 4.5s cubic-bezier(.2,.5,.2,1)}
+.orbit i{position:absolute;top:4%;left:50%;width:14px;height:14px;margin-left:-7px;border-radius:50%;background:#fff;box-shadow:0 0 8px #fff}
+.big{font-size:64px;font-weight:900;line-height:1;min-height:66px;color:#fff;text-shadow:0 0 18px #fff8}
+.big.red{color:#ff4d6a;text-shadow:0 0 22px #ff4d6aaa}.big.green{color:#2ecc71;text-shadow:0 0 22px #2ecc71aa}
+.hint{white-space:pre-line;font-size:16px;font-weight:700;text-align:center;max-width:340px;line-height:1.35;min-height:44px}
+.opts{display:flex;flex-wrap:wrap;justify-content:center;gap:10px}
+.opt{min-width:104px;height:50px;padding:0 14px;border-radius:16px;border:1.5px solid #5c4a10;background:#17140a;color:#fff;font-size:18px;font-weight:800;cursor:pointer}
+.opt.r{color:#e5484d}
+.opt.sel{border-color:#ffd24d;box-shadow:0 0 14px #ffd24d88;background:#2a2208}
+.wheel-box{width:min(70vw,250px,34dvh)!important}
+.hist .red{background:#d62839;color:#fff}.hist .black{background:#000;color:#fff}.hist .green{background:#1fa35b;color:#fff}
+.box{width:100%;max-width:320px;min-height:150px;background:var(--card);border:2px solid var(--card2);border-radius:22px;display:flex;align-items:center;justify-content:center;padding:16px;text-align:center;font-size:27px;font-weight:800;text-transform:uppercase;letter-spacing:1px;word-break:break-word}
+.res{min-height:24px;color:var(--mut);font-size:16px;text-align:center}
+.hist{display:flex;gap:6px;flex-wrap:wrap;justify-content:center;max-width:320px;min-height:28px}
+.hist span{background:var(--card);color:var(--mut);padding:4px 10px;border-radius:12px;font-size:13px}
+</style>
+</head>
+<body>
+<div class="app">
+  <main>
+    <section class="screen full on" id="dice">
+      <div class="dice-row" id="dice-row"><div class="dice" id="d1"></div><div class="dice" id="d2"></div></div>
+    </section>
+
+    <section class="screen top" id="rl">
+      <div class="wheel-box" id="wheel-box"><canvas id="wheel"></canvas><div class="orbit" id="orbit"><i></i></div></div>
+      <div class="big" id="big">?</div>
+      <div class="hint" id="rl-res">Выбери категорию — колесо закрутится</div>
+      <div class="opts" id="opts">
+        <button class="opt r" data-k="red">красное</button><button class="opt" data-k="black">чёрное</button><button class="opt" data-k="zero">зеро</button>
+        <button class="opt" data-k="even">чёт</button><button class="opt" data-k="odd">нечёт</button>
+      </div>
+      <div class="hist" id="rl-hist"></div>
+    </section>
+
+    <section class="screen" id="chars">
+      <div class="box" id="chars-box">Сатору</div>
+      <button class="btn" id="chars-btn">Крутить</button>
+      <div class="hist" id="chars-hist"></div>
+    </section>
+
+    <section class="screen" id="weapons">
+      <div class="box" id="weapons-box">Палец Сукуны</div>
+      <button class="btn" id="weapons-btn">Крутить</button>
+      <div class="hist" id="weapons-hist"></div>
+    </section>
+  </main>
+
+  <nav id="nav">
+    <button class="on" data-s="dice">🎲</button>
+    <button data-s="rl">🎡</button>
+    <button data-s="chars">😀</button>
+    <button data-s="weapons">⚔️</button>
+  </nav>
+</div>
+
+<script>
+const $ = s => document.querySelector(s);
+const rnd = n => Math.floor(Math.random() * n);
+
+const DEFAULTS = {
+  cd: 2, vib: true,
+  chars: ["Сатору","Сукуна","Маки","Тодзи","Юта","Кашимо","Юджи","Кендзяку","Юки","Хакари","Дзёго","Махорага","Махито","Урауме","Рю","Сугуру","Наоя","Ханами","Дагон","Мигель","Аой"],
+  weapons: ["Картины смерти","Освободитель","Палец Сукуны","Перевёрнутое копьё небес","Игривое облако","Меч Гомы","Острая коса"]
+};
+let S = structuredClone(DEFAULTS);
+try { Object.assign(S, JSON.parse(localStorage.getItem('roulette') || '{}')); } catch {}
+const save = () => { try { localStorage.setItem('roulette', JSON.stringify(S)); } catch {} };
+const buzz = p => S.vib && navigator.vibrate && navigator.vibrate(p);
+
+/* Навигация */
+$('#nav').onclick = e => {
+  const id = e.target.dataset.s;
+  if (!id) return;
+  document.querySelectorAll('.screen,nav button').forEach(el => el.classList.remove('on'));
+  $('#' + id).classList.add('on');
+  e.target.classList.add('on');
+};
+
+/* Общая анимация: замедляющееся вращение + пауза на кнопке */
+function spin(btn, steps, tick, done) {
+  if (btn.dataset.busy) return;
+  btn.dataset.busy = 1; btn.disabled = true;
+  let i = 0;
+  (function step() {
+    tick(i); buzz(8);
+    if (++i < steps) return setTimeout(step, 40 + i * i * 0.35);
+    done();
+    cooldown(btn);
+  })();
+}
+
+function cooldown(btn) {
+  const label = btn.dataset.label ||= btn.textContent;
+  let t = S.cd;
+  const free = () => { btn.disabled = false; btn.dataset.busy = ''; };
+  if (btn.tagName !== 'BUTTON') return setTimeout(free, t * 1000);
+  if (t <= 0) return free();
+  btn.textContent = t + ' c';
+  const id = setInterval(() => {
+    if (--t <= 0) { clearInterval(id); free(); btn.textContent = label; }
+    else btn.textContent = t + ' c';
+  }, 1000);
+}
+
+/* Кубики */
+const PIPS = ['', '4', '08', '048', '0268', '02468', '023568'];
+const drawDice = (el, v) => el.innerHTML = [...Array(9)].map((_, i) => `<i class="${PIPS[v].includes(i) ? 'on' : ''}"></i>`).join('');
+const dice = [$('#d1'), $('#d2')];
+let dv = [3, 1];
+dice.forEach((d, i) => drawDice(d, dv[i]));
+
+function rollDice() {
+  spin($('#dice-row'), 14,
+    () => { dice.forEach(d => { drawDice(d, rnd(6) + 1); d.classList.add('shake'); }); },
+    () => dice.forEach(d => d.classList.remove('shake')));
+}
+dice.forEach(d => d.onclick = rollDice);
+
+/* Рулетка: настоящее колесо, выбор кнопками */
+const ORDER = [0,32,15,19,4,21,2,25,17,34,6,27,13,36,11,30,8,23,10,5,24,16,33,1,20,14,31,9,22,18,29,7,28,12,35,3,26];
+const REDS = new Set([1,3,5,7,9,12,14,16,18,19,21,23,25,27,30,32,34,36]);
+const colorOf = n => n === 0 ? 'green' : REDS.has(n) ? 'red' : 'black';
+const TEST = { red: n => colorOf(n) === 'red', black: n => colorOf(n) === 'black', zero: n => n === 0, even: n => n > 0 && n % 2 === 0, odd: n => n % 2 === 1 };
+const NAME = { red: 'красное', black: 'чёрное', zero: 'зеро', even: 'чёт', odd: 'нечёт' };
+let pick = null; const rlBtn = $('#wheel-box'), wheel = $('#wheel');
+let wRot = 0, bRot = 0;
+
+(function drawWheel() {
+  const S = 640, R = S / 2, st = 2 * Math.PI / 37, g = wheel.getContext('2d');
+  wheel.width = wheel.height = S; g.translate(R, R);
+  const fill = { red: '#c4202f', black: '#1b1b1f', green: '#16a34a' };
+  ORDER.forEach((n, i) => {
+    g.save(); g.rotate(i * st);
+    g.beginPath(); g.moveTo(0, 0); g.arc(0, 0, R, -Math.PI / 2 - st / 2, -Math.PI / 2 + st / 2); g.closePath();
+    g.fillStyle = fill[colorOf(n)]; g.fill(); g.strokeStyle = '#0009'; g.stroke();
+    g.fillStyle = '#fff'; g.font = 'bold 26px system-ui'; g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.fillText(n, 0, -R * 0.84); g.restore();
+  });
+  g.beginPath(); g.arc(0, 0, R * 0.55, 0, 7); g.fillStyle = '#0b0b0b'; g.fill();
+  g.lineWidth = 6; g.strokeStyle = '#2a2a2a'; g.stroke();
+})();
+
+
+$('#opts').onclick = e => {
+  const b = e.target.closest('.opt');
+  if (!b || rlBtn.dataset.busy) return;
+  pick = b.dataset.k;
+  document.querySelectorAll('.opt').forEach(o => o.classList.toggle('sel', o === b));
+  spinRoulette();
+};
+
+function spinRoulette() {
+  if (rlBtn.dataset.busy) return;
+  rlBtn.dataset.busy = 1;
+  const n = rnd(37), k = ORDER.indexOf(n), target = -k * 360 / 37;
+  $('#big').textContent = '?'; $('#big').className = 'big';
+  $('#rl-res').textContent = 'Крутим…';
+  wRot += 360 * 5 + (((target - wRot) % 360) + 360) % 360;
+  bRot = Math.floor(bRot / 360) * 360 - 360 * 6;
+  wheel.style.transform = `rotate(${wRot}deg)`;
+  $('#orbit').style.transform = `rotate(${bRot}deg)`;
+  const tick = setInterval(() => buzz(6), 250);
+  setTimeout(() => {
+    clearInterval(tick);
+    $('#big').textContent = n; $('#big').className = 'big ' + colorOf(n);
+    let t = n === 0 ? 'ЗЕРО' : `${colorOf(n) === 'red' ? 'Красное' : 'Чёрное'} · ${n % 2 ? 'нечёт' : 'чёт'}`;
+    if (pick) t += TEST[pick](n) ? `\n✅ Угадал: ${NAME[pick]}` : `\n❌ Не угадал: ${NAME[pick]}`;
+    $('#rl-res').textContent = t;
+    const h = $('#rl-hist');
+    h.insertAdjacentHTML('afterbegin', `<span class="${colorOf(n)}">${n}</span>`);
+    while (h.children.length > 10) h.lastChild.remove();
+    buzz(60); cooldown(rlBtn);
+  }, 4600);
+}
+rlBtn.onclick = spinRoulette;
+
+/* Рулетки персонажей и оружия */
+function roulette(key) {
+  const box = $(`#${key}-box`), hist = $(`#${key}-hist`), list = S[key];
+  if (list.length < 2) { box.textContent = list[0] || 'Список пуст'; return; }
+  let cur = box.textContent;
+  spin($(`#${key}-btn`), 18,
+    () => {
+      let n; do n = list[rnd(list.length)]; while (n === cur);
+      cur = box.textContent = n;
+      box.style.transform = `scale(${0.92 + Math.random() * 0.16})`;
+    },
+    () => {
+      box.style.transform = '';
+      hist.insertAdjacentHTML('afterbegin', `<span>${cur}</span>`);
+      while (hist.children.length > 5) hist.lastChild.remove();
+      buzz(40);
+    });
+}
+$('#chars-btn').onclick = () => roulette('chars');
+$('#weapons-btn').onclick = () => roulette('weapons');
+
+</script>
+</body>
+</html>
